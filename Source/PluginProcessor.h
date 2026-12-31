@@ -1,0 +1,51 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "Audio/SynthEngine.h"
+#include "Audio/ScopeFifo.h"
+
+class FluxProcessor : public juce::AudioProcessor
+{
+public:
+    FluxProcessor();
+
+    void prepareToPlay (double sampleRate, int blockSize) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override                  { return true; }
+    const juce::String getName() const override      { return "FLUX"; }
+    bool acceptsMidi() const override                { return true; }
+    bool producesMidi() const override               { return false; }
+    double getTailLengthSeconds() const override     { return 0.3; }
+    int getNumPrograms() override                    { return 1; }
+    int getCurrentProgram() override                 { return 0; }
+    void setCurrentProgram (int) override            {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    juce::AudioProcessorValueTreeState params;
+    juce::MidiKeyboardState keyboardState;
+    flux::ScopeFifo scope;
+
+    // Estado de interfaz que se guarda con el proyecto
+    std::atomic<int>  category { 0 }, tab { 0 }, polyphony { 16 }, velocity { 100 }, octave { 0 };
+    std::atomic<bool> sustain { false }, chord { false };
+
+    // Lecturas para los medidores
+    std::atomic<float> peakL { 0.0f }, peakR { 0.0f };
+    std::atomic<int>   voiceCount { 0 };
+    double cpuLoad() const   { return load.getLoadAsProportion(); }
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout layout();
+    flux::SynthEngine synth;
+    juce::AudioProcessLoadMeasurer load;
+    juce::SmoothedValue<float> gainL, gainR;
+    bool sustainSent = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FluxProcessor)
+};
